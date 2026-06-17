@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added parsing for common copied-terminal prompts, including virtualenv, PowerShell, Windows cmd, and `user@host` shell prompts.
+
 ## v0.1.0 - 2026-06-17
 
 - Added Markdown shell fence parsing for README files.

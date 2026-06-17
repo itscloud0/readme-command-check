@@ -130,6 +130,8 @@ The v0.1 checker parses fenced code blocks tagged as:
 - `console`
 - `terminal`
 
+It strips common copied-terminal prompts such as `$`, `%`, `>`, `(venv) $`, `PS C:\repo>`, `C:\repo>`, and `user@host:~/repo$`.
+
 It flags blockers for:
 
 - angle-bracket placeholders,

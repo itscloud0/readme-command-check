@@ -74,6 +74,37 @@ tool --config <path>
         self.assertIn("placeholder", codes)
         self.assertFalse(report.ok)
 
+    def test_extracts_common_copied_terminal_prompts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(
+                r"""# prompted
+
+## Quickstart
+
+```terminal
+(venv) $ python3 -m pip install .
+PS C:\work\demo> python -m demo_tool --help
+C:\work\demo> git status
+dev@laptop:~/demo$ gh pr view
+output that should be ignored
+```
+""",
+                encoding="utf-8",
+            )
+            report = analyze_readme(readme, required_sections=["quickstart"])
+
+        self.assertTrue(report.ok)
+        self.assertEqual(
+            [command.text for command in report.commands],
+            [
+                "python3 -m pip install .",
+                "python -m demo_tool --help",
+                "git status",
+                "gh pr view",
+            ],
+        )
+
     def test_cli_json_output(self):
         with tempfile.TemporaryDirectory() as temp:
             readme = Path(temp) / "README.md"

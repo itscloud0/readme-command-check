@@ -299,11 +299,16 @@ def extract_commands(lines: list[tuple[int, str]], language: str) -> list[tuple[
 
 
 def strip_prompt(line: str) -> str:
-    for prompt in ("$ ", "% ", "> "):
-        if line.startswith(prompt):
-            return line[len(prompt) :].strip()
-    if line.startswith("PS> "):
-        return line[4:].strip()
+    prompt_patterns = (
+        r"^(?:\([^)]+\)\s*)?[$%>]\s+(.+)$",
+        r"^PS(?:\s+[^>]+)?>\s+(.+)$",
+        r"^[A-Za-z]:\\[^>]*>\s+(.+)$",
+        r"^[^@\s]+@[^:\s]+:[^\n$%>]*[$%>]\s+(.+)$",
+    )
+    for pattern in prompt_patterns:
+        match = re.match(pattern, line)
+        if match:
+            return match.group(1).strip()
     return line
 
 
