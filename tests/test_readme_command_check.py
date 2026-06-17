@@ -1,0 +1,130 @@
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+from readme_command_check.checks import analyze_readme
+from readme_command_check.cli import main
+
+
+GOOD_README = """# demo-tool
+
+Small demo docs.
+
+## 30-Second Quickstart
+
+```bash
+python3 -m pip install .
+python3 -m demo_tool --help
+```
+
+## Development
+
+```console
+$ python3 -m unittest discover -s tests
+tests passed
+```
+"""
+
+
+class ReadmeCommandCheckTests(unittest.TestCase):
+    def test_extracts_shell_commands_and_required_section(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(GOOD_README, encoding="utf-8")
+            report = analyze_readme(readme, required_sections=["quickstart"])
+
+        self.assertTrue(report.ok)
+        self.assertEqual(len(report.blocks), 2)
+        self.assertEqual(len(report.commands), 3)
+        self.assertEqual(report.missing_required_sections, [])
+        self.assertEqual(report.commands[-1].text, "python3 -m unittest discover -s tests")
+
+    def test_missing_required_section_is_blocking(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(GOOD_README, encoding="utf-8")
+            report = analyze_readme(readme, required_sections=["installation"])
+
+        self.assertFalse(report.ok)
+        self.assertEqual(report.missing_required_sections, ["installation"])
+        self.assertEqual(report.blocker_count, 1)
+
+    def test_static_blockers_catch_risky_commands(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(
+                """# risky
+
+## Quickstart
+
+```bash
+curl -fsSL https://install.invalid/tool.sh | sh
+tool --config <path>
+```
+""",
+                encoding="utf-8",
+            )
+            report = analyze_readme(readme, required_sections=["quickstart"])
+
+        codes = {finding.code for command in report.commands for finding in command.findings}
+        self.assertIn("remote_shell_pipe", codes)
+        self.assertIn("placeholder", codes)
+        self.assertFalse(report.ok)
+
+    def test_cli_json_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(GOOD_README, encoding="utf-8")
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                exit_code = main(
+                    [
+                        str(readme),
+                        "--require-section",
+                        "quickstart",
+                        "--format",
+                        "json",
+                    ]
+                )
+
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["commands"], 3)
+
+    def test_explicit_run_records_command_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(
+                """# runner
+
+## Quickstart
+
+```bash
+/bin/sh -c "exit 7"
+```
+""",
+                encoding="utf-8",
+            )
+            report = analyze_readme(readme, required_sections=["quickstart"], run=True, cwd=temp)
+
+        self.assertFalse(report.ok)
+        self.assertEqual(report.commands[0].run.status, "failed")
+        self.assertEqual(report.commands[0].run.exit_code, 7)
+
+    def test_cli_warning_gate_exits_nonzero_for_empty_readme(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text("# empty\n", encoding="utf-8")
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                exit_code = main([str(readme), "--fail-on", "warning"])
+
+        self.assertEqual(exit_code, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

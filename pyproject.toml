@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "readme-command-check"
+version = "0.1.0"
+description = "Check README shell commands before users copy broken quickstarts."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+authors = [{ name = "Ilias Sorokin" }]
+keywords = [
+  "readme",
+  "documentation",
+  "cli",
+  "developer-tools",
+  "ci",
+  "testing",
+  "open-source",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Documentation",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+readme-command-check = "readme_command_check.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/itscloud0/readme-command-check"
+Issues = "https://github.com/itscloud0/readme-command-check/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
