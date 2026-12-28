@@ -101,6 +101,10 @@ Write JSON for CI tooling:
 readme-command-check README.md --format json --output readme-command-report.json
 ```
 
+Each command has a one-based `line` and an inclusive `end_line`. For example,
+a command continued with backslashes across lines 7 to 9 appears as
+`lines 7-9` in Markdown. Both JSON numbers are the same for a one-line command.
+
 Fail only on blockers, which is the default:
 
 ```bash

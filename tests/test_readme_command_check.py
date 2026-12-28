@@ -5,7 +5,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from readme_command_check.checks import analyze_readme
+from readme_command_check.checks import analyze_readme, parse_markdown, render_markdown
 from readme_command_check.cli import main
 
 
@@ -30,6 +30,29 @@ tests passed
 
 
 class ReadmeCommandCheckTests(unittest.TestCase):
+    def test_command_ranges_in_markdown_and_json(self):
+        with tempfile.TemporaryDirectory() as temp:
+            readme = Path(temp) / "README.md"
+            readme.write_text(
+                "# Setup\n```bash\n$ tool \\\n  --mode \\\n  demo\ntool --help\n```\n",
+                encoding="utf-8",
+            )
+            report = analyze_readme(readme)
+
+        first, second = report.commands
+        self.assertEqual(first.text, "tool --mode demo")
+        self.assertEqual(first.block_line, 2)
+        self.assertEqual((first.line, first.to_dict()["end_line"]), (3, 5))
+        self.assertEqual((second.line, second.to_dict()["end_line"]), (6, 6))
+        markdown = render_markdown(report)
+        self.assertIn("- lines 3-5,", markdown)
+        self.assertIn("- line 6,", markdown)
+
+    def test_unfinished_continuation_ends_at_last_command_line(self):
+        block = parse_markdown("~~~sh\ntool \\\n  demo \\\n# comment\n\n~~~\n")[0]
+        self.assertEqual(len(block.commands), 1)
+        self.assertEqual((block.commands[0].line, block.commands[0].end_line), (2, 3))
+
     def test_extracts_shell_commands_and_required_section(self):
         with tempfile.TemporaryDirectory() as temp:
             readme = Path(temp) / "README.md"
