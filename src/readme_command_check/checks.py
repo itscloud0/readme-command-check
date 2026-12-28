@@ -50,6 +50,7 @@ class CommandCheck:
     language: str
     findings: list[Finding] = field(default_factory=list)
     run: RunResult | None = None
+    end_line: int | None = None
 
     @property
     def has_blocker(self) -> bool:
@@ -71,6 +72,7 @@ class CommandCheck:
         return {
             "text": self.text,
             "line": self.line,
+            "end_line": self.end_line if self.end_line is not None else self.line,
             "section": self.section,
             "block_line": self.block_line,
             "language": self.language,
@@ -233,12 +235,13 @@ def parse_markdown(text: str) -> list[CommandBlock]:
                     CommandCheck(
                         text=command_text,
                         line=command_line,
+                        end_line=end_line,
                         section=fence_section,
                         block_line=fence_line,
                         language=fence_lang,
                         findings=check_command(command_text),
                     )
-                    for command_line, command_text in extract_commands(collected, fence_lang)
+                    for command_line, end_line, command_text in _command_ranges(collected, fence_lang)
                 ]
                 blocks.append(
                     CommandBlock(
@@ -266,9 +269,13 @@ def is_shell_language(language: str) -> bool:
 
 
 def extract_commands(lines: list[tuple[int, str]], language: str) -> list[tuple[int, str]]:
-    commands: list[tuple[int, str]] = []
+    return [(start, text) for start, _, text in _command_ranges(lines, language)]
+
+
+def _command_ranges(lines: list[tuple[int, str]], language: str) -> Iterable[tuple[int, int, str]]:
     pending = ""
     pending_line = 0
+    end_line = 0
     console_mode = language in {"console", "terminal"}
 
     for line_number, raw_line in lines:
@@ -286,16 +293,16 @@ def extract_commands(lines: list[tuple[int, str]], language: str) -> list[tuple[
         else:
             pending = command
             pending_line = line_number
+        end_line = line_number
         if pending.endswith("\\"):
             pending = pending[:-1].rstrip()
             continue
-        commands.append((pending_line, pending.strip()))
+        yield pending_line, end_line, pending.strip()
         pending = ""
         pending_line = 0
 
     if pending:
-        commands.append((pending_line, pending.strip()))
-    return commands
+        yield pending_line, end_line, pending.strip()
 
 
 def strip_prompt(line: str) -> str:
@@ -519,8 +526,11 @@ def render_markdown(report: Report) -> str:
     if not report.commands:
         lines.append("- No shell commands found.")
     for command in report.commands:
+        location = f"line {command.line}"
+        if command.end_line is not None and command.end_line != command.line:
+            location = f"lines {command.line}-{command.end_line}"
         lines.append(
-            f"- line {command.line}, `{command.status}`, section `{command.section}`: `{command.text}`"
+            f"- {location}, `{command.status}`, section `{command.section}`: `{command.text}`"
         )
         if command.run:
             lines.append(f"  - run: `{command.run.status}`")
